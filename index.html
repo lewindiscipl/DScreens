@@ -973,8 +973,25 @@
         ? "Ad creative: I need DISCIPL to design my ad."
         : "Ad creative: I will provide my own.";
       const categoryLine = brandCategory ? `Category: ${brandCategory}\\n` : '';
-      const msg = `Hi! I'd like a quotation for DISCIPL Screens.\\n\\nBrand: ${brandName}\\n${categoryLine}\\nScreens (${selected.length}):\\n${lines}\\n\\nDuration: ${selectedDuration}\\n${creativeLine}\\n\\nPlease send me a quotation.`;
-      sendQuote.href = 'https://wa.me/919746488282?text=' + encodeURIComponent(msg);
+      const msg = `*NEW QUOTATION REQUEST*
+      
+      *Brand:* ${brandName}
+      *Category:* ${category}
+      
+      *Selected Screens (${selected.length}):*
+      ${lines}
+      
+      *Campaign Duration:* ${selectedDuration}
+      
+      *Ad Creative:*
+      ${creativeRequirement}
+      
+      Please share the quotation for the above requirements.
+      
+      Thank you.`;
+
+sendQuote.href =
+  'https://wa.me/919746488282?text=' + encodeURIComponent(msg);
     }
   }
 
