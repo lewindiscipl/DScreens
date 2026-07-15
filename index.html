@@ -173,14 +173,14 @@
   .btn-disabled{opacity:0.35;pointer-events:none;}
 
   /* hero screen mockup, redone: bolder type, JS-driven story dots, glow, glare, floating badges */
-  .mock-wrap{position:relative;width:100%;max-width:300px;margin-left:auto;}
-  @media (max-width:940px){.mock-wrap{max-width:280px;margin:0 auto;}}
+  .mock-wrap{position:relative;width:100%;max-width:195px;margin-left:auto;}
+  @media (max-width:940px){.mock-wrap{max-width:190px;margin:0 auto;}}
   .screen-mock{
     position:relative;background:var(--black);border-radius:16px;
     padding:16px;box-shadow:0 40px 90px rgba(0,0,0,0.22), 0 0 0 1px rgba(255,255,255,0.04);
     transition:transform .15s ease; transform-style:preserve-3d; will-change:transform;
   }
-  .story-dots{position:absolute;top:16px;left:16px;right:16px;display:flex;gap:6px;z-index:4;}
+  .story-dots{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:5px;z-index:4;}
   .story-dots button{
     flex:1;height:4px;background:rgba(255,255,255,0.25);border-radius:2px;overflow:hidden;position:relative;
     border:none;padding:0;cursor:pointer;
@@ -188,13 +188,13 @@
   .story-dots button::after{content:"";position:absolute;inset:0;background:var(--white);transform:scaleX(0);transform-origin:left;}
   .story-dots button.done::after{transform:scaleX(1);transition:none;}
   .story-dots button.filling::after{transform:scaleX(1);transition:transform 4s linear;}
-  .live-dot{position:absolute;top:32px;right:16px;z-index:4;display:flex;align-items:center;gap:6px;font-family:'IBM Plex Mono';font-size:9.5px;letter-spacing:0.1em;color:rgba(255,255,255,0.7);}
+  .live-dot{position:absolute;top:24px;right:12px;z-index:4;display:flex;align-items:center;gap:5px;font-family:'IBM Plex Mono';font-size:8px;letter-spacing:0.08em;color:rgba(255,255,255,0.7);}
   .live-dot span{width:6px;height:6px;border-radius:50%;background:var(--red);animation:blink 1.6s infinite;}
   @keyframes blink{0%,100%{opacity:1;}50%{opacity:0.25;}}
   .screen{position:relative;aspect-ratio:9/16;border-radius:6px;overflow:hidden;background:var(--white);cursor:pointer;}
   .slide{
     position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;
-    opacity:0;transform:scale(1.06);text-align:center;padding:54px 20px 22px;
+    opacity:0;transform:scale(1.06);text-align:center;padding:38px 14px 16px;
     transition:opacity .6s ease, transform 4.6s ease;
     pointer-events:none;
   }
@@ -211,9 +211,9 @@
   }
   .slide:nth-child(3)::after{background:radial-gradient(circle, rgba(189,33,40,0.08), transparent 70%);}
   .slide.active{opacity:1;transform:scale(1);z-index:2;pointer-events:auto;}
-  .slide .kicker{position:relative;font-family:'IBM Plex Mono';font-size:clamp(9px,2.6vw,10.5px);letter-spacing:0.18em;z-index:1;}
-  .slide h4{position:relative;font-family:'Archivo Black';font-size:clamp(20px,7vw,30px);text-transform:uppercase;line-height:0.98;z-index:1;}
-  .slide .accent{position:relative;width:32px;height:3px;border-radius:2px;background:var(--red);margin-top:2px;z-index:1;}
+  .slide .kicker{position:relative;font-family:'IBM Plex Mono';font-size:clamp(6.5px,2vw,8px);letter-spacing:0.12em;z-index:1;}
+  .slide h4{position:relative;font-family:'Archivo Black';font-size:clamp(13px,5.4vw,18px);text-transform:uppercase;line-height:1;z-index:1;}
+  .slide .accent{position:relative;width:20px;height:2.5px;border-radius:2px;background:var(--red);margin-top:2px;z-index:1;}
   .slide:nth-child(1){background:linear-gradient(135deg,#d42730,#7f1418);}
   .slide:nth-child(2){background:linear-gradient(135deg,#161616,#2f2f2f);}
   .slide:nth-child(3){background:linear-gradient(135deg,#f2ede6,#ded2c0);}
@@ -266,13 +266,24 @@
   .pullquote .who{margin-top:24px;font-family:'IBM Plex Mono';font-size:12px;letter-spacing:0.1em;color:var(--grey);}
 
   /* STATS */
-  .stats{padding:0 0 90px;}
-  .stats-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:var(--line);border:1px solid var(--line);}
-  @media (max-width:900px){.stats-grid{grid-template-columns:repeat(2,1fr);}}
-  .stat{background:var(--white);padding:34px 24px;text-align:center;transition:background .2s ease;}
-  .stat:hover{background:var(--paper);}
-  .stat .num{font-family:'Archivo Black';font-size:clamp(32px,4vw,48px);color:var(--red);}
-  .stat .lbl{margin-top:8px;font-size:12px;letter-spacing:0.06em;color:var(--grey);text-transform:uppercase;}
+  .stats{padding:20px 0 100px;}
+  .stats-grid{display:flex;justify-content:center;align-items:flex-start;gap:34px;flex-wrap:wrap;background:none;border:none;}
+  .stat{
+    width:180px;height:180px;border-radius:50%;flex-shrink:0;
+    background:var(--paper);display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:20px;text-align:center;box-shadow:0 18px 40px rgba(0,0,0,0.07);
+    animation:statFloat 6s ease-in-out infinite;transition:transform .25s ease, box-shadow .25s ease;
+  }
+  .stat:hover{transform:translateY(-6px);box-shadow:0 24px 46px rgba(0,0,0,0.11);}
+  .stat:nth-child(1){animation-delay:0s;}
+  .stat:nth-child(2){animation-delay:1.4s;}
+  .stat:nth-child(3){animation-delay:2.8s;}
+  .stat:nth-child(4){animation-delay:.7s;}
+  @keyframes statFloat{0%,100%{transform:translateY(0);}50%{transform:translateY(-8px);}}
+  .stat .num{font-family:'Archivo Black';font-size:clamp(26px,3.4vw,38px);color:var(--red);line-height:1;}
+  .stat .lbl{margin-top:8px;font-size:11px;letter-spacing:0.05em;color:var(--grey);text-transform:uppercase;line-height:1.3;}
+  @media (max-width:640px){.stat{width:148px;height:148px;}}
+  @media (prefers-reduced-motion: reduce){.stat{animation:none;}}
 
 
   /* SECTION */
@@ -582,7 +593,6 @@
 <section class="stats">
   <div class="wrap stats-grid reveal">
     <div class="stat"><div class="num" data-count="15">0</div><div class="lbl">Screens</div></div>
-    <div class="stat"><div class="num" data-count="15">0</div><div class="lbl">Gyms</div></div>
     <div class="stat"><div class="num" data-count="10" data-suffix="+ HRS">0</div><div class="lbl">Daily Visibility</div></div>
     <div class="stat"><div class="num" data-count="2" data-prefix="1&ndash;">0</div><div class="lbl">Hrs Dwell Time</div></div>
     <div class="stat"><div class="num" data-count="2500" data-prefix="&#8377;"></div><div class="lbl">Campaigns From</div></div>
@@ -1085,17 +1095,17 @@
   const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const isFinePointer = window.matchMedia('(pointer: fine)').matches;
 
-  // subtle 3D tilt on screen mockups
+  // 3D tilt on screen mockups, more turn for a playful, tactile feel
   if (!prefersReduced && isFinePointer){
     document.querySelectorAll('.screen-mock').forEach(mock => {
       mock.addEventListener('mousemove', (e) => {
         const rect = mock.getBoundingClientRect();
         const x = (e.clientX - rect.left) / rect.width - 0.5;
         const y = (e.clientY - rect.top) / rect.height - 0.5;
-        mock.style.transform = `perspective(900px) rotateY(${x*8}deg) rotateX(${-y*8}deg) scale(1.01)`;
+        mock.style.transform = `perspective(450px) rotateY(${x*36}deg) rotateX(${-y*36}deg) scale(1.06)`;
       });
       mock.addEventListener('mouseleave', () => {
-        mock.style.transform = 'perspective(900px) rotateY(0deg) rotateX(0deg) scale(1)';
+        mock.style.transform = 'perspective(450px) rotateY(0deg) rotateX(0deg) scale(1)';
       });
     });
 
