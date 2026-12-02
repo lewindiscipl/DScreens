@@ -1025,6 +1025,19 @@ body{font-family:'Inter',sans-serif;background:#e2e2e2;color:var(--black);font-s
   .nav .nav-logo{height:auto;min-height:44px;max-height:56px;}
   .nav .nav-logo img{height:auto;width:auto;max-width:170px;max-height:44px;object-fit:contain;flex-shrink:0;}
 }
+@media screen{
+  .dl{display:inline-flex;align-items:center;justify-content:center;width:36px;min-width:36px;height:36px;border:1px solid #d5d6dc;background:#fff;border-radius:9px;color:var(--ink);cursor:pointer;padding:0;vertical-align:middle;flex:none;}
+  .dl:hover{background:var(--mist);}
+  .dl svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;}
+  .makers .mk{display:inline-flex;gap:4px;align-items:stretch;}
+  .makers .mk .dl{height:auto;min-height:36px;}
+  .acts .dl{height:auto;min-height:36px;}
+  #histTable .dl{width:32px;min-width:32px;height:32px;margin-right:4px;}
+  #dlMenu{position:fixed;z-index:60;background:#fff;border-radius:12px;box-shadow:0 12px 40px rgba(16,17,22,.25);padding:6px;min-width:170px;}
+  #dlMenu button{display:block;width:100%;text-align:left;border:0;background:none;padding:11px 12px;border-radius:8px;font:600 13.5px 'Inter',sans-serif;color:var(--ink);cursor:pointer;}
+  #dlMenu button:hover,#dlMenu button:focus-visible{background:var(--mist);outline:0;}
+}
+@media screen{ .makers .mk button.dl{background:#fff;color:var(--ink);border:1px solid #d5d6dc;width:36px;padding:0;} .makers{justify-content:flex-start;flex-wrap:wrap;gap:8px 14px;} .makers>span:first-child{margin-right:6px;} }
 
 /* ══════════════════════════════════
    DOCUMENT LAYOUT (screen and print)
@@ -4133,7 +4146,7 @@ const pill=l=>`<span class="st st-${l.toLowerCase()}">${l}</span>`;
 const short=d=>d?new Date(d+'T00:00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short',...(d.slice(0,4)!==today_().slice(0,4)?{year:'numeric'}:{})}):'—';
 const days_=(a,b)=>Math.round((new Date(b)-new Date(a))/86400000);
 const icon=p=>`<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
-const ICON={plus:'<path d="M12 5v14M5 12h14"/>',back:'<path d="M15 5l-7 7 7 7"/>',go:'<path d="M9 5l7 7-7 7"/>',check:'<path d="M5 13l4 4 10-11"/>'};
+const ICON={plus:'<path d="M12 5v14M5 12h14"/>',back:'<path d="M15 5l-7 7 7 7"/>',go:'<path d="M9 5l7 7-7 7"/>',check:'<path d="M5 13l4 4 10-11"/>',down:'<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>'};
 const gymNames=c=>c.gyms.map(id=>gymById(id)?.name).filter(Boolean);
 const waLink=p=>{ let n=String(p||'').replace(/\D/g,''); if(n.length===10) n='91'+n; return n.length>=11?'https://wa.me/'+n:''; };
 // the run of a campaign: how far it has played, and where each payment falls
@@ -4228,15 +4241,15 @@ function renderOne(){
   const c=campById(custMode.id), s=status_(c), id=c.uid, m=money_(c);
   const pct=s.grand>0?Math.min(100,Math.round(s.received/s.grand*100)):0;
   const next=c.insts.findIndex(i=>!i.paid&&i.amount>=1);
-  const pays=c.insts.map((i,k)=>`<li class="step ${i.paid?'done':i.date&&i.date<today_()?'late':''}"><span class="dot">${i.paid?icon(ICON.check):k+1}</span><div class="who"><b>${esc(i.desc||'Payment')}</b><small>${i.paid?`Received ${short(i.paidOn)}${i.method?' by '+esc(i.method):''}`:i.date?`${i.date<today_()?'Was due':'Due'} ${short(i.date)}`:esc(i.due||'No due date')}</small></div><em>${fmt(i.amount)}</em><div class="acts">${i.paid?`<button class="b quiet" onclick="unpay('${id}',${k})">Undo</button><button class="b" onclick="openDoc('${id}','receipt',${k})">Receipt</button>`:`<button class="b ${k===next?'primary':''}" onclick="pay('${id}',${k})">Mark received</button>`}</div></li>`).join('');
+  const pays=c.insts.map((i,k)=>`<li class="step ${i.paid?'done':i.date&&i.date<today_()?'late':''}"><span class="dot">${i.paid?icon(ICON.check):k+1}</span><div class="who"><b>${esc(i.desc||'Payment')}</b><small>${i.paid?`Received ${short(i.paidOn)}${i.method?' by '+esc(i.method):''}`:i.date?`${i.date<today_()?'Was due':'Due'} ${short(i.date)}`:esc(i.due||'No due date')}</small></div><em>${fmt(i.amount)}</em><div class="acts">${i.paid?`<button class="b quiet" onclick="unpay('${id}',${k})">Undo</button><button class="b" onclick="openDoc('${id}','receipt',${k})">Receipt</button><button class="dl" data-dl="doc:${id}:receipt:${k}" aria-label="Download" title="Download">${icon(ICON.down)}</button>`:`<button class="b ${k===next?'primary':''}" onclick="pay('${id}',${k})">Mark received</button>`}</div></li>`).join('');
   const fee=s.fee?`<li class="step ${c.creativePaid?'done':''}"><span class="dot">${c.creativePaid?icon(ICON.check):'+'}</span><div class="who"><b>Creative design fee</b><small>${c.creativePaid?'Received':'Not received yet'}</small></div><em>${fmt(s.fee)}</em><div class="acts"><button class="b ${c.creativePaid?'quiet':''}" onclick="payFee('${id}')">${c.creativePaid?'Undo':'Mark received'}</button></div></li>`:'';
-  const gyms=c.gyms.map(gid=>{ const g=gymById(gid); if(!g) return ''; const h=shareFor(c,gid); return `<li class="item plain"><button class="who" onclick="openGym('${gid}')"><b>${esc(g.name)}</b><small>${h.pct}%${h.bonus?' and 5% lead bonus':''}. Total ${fmt(h.total)}, paid ${fmt(h.paid)}</small></button><em class="${h.due?'bad':''}">${h.due?fmt(h.due):'—'}<small>${h.due?'to pay now':'nothing due'}</small></em>${h.ledger.length?`<div class="paidlog">${h.ledger.map(x=>`<span>${fmt(x.amount)} on ${esc(fmtDate(x.date)||'an earlier date')}${x.note?`, ${esc(x.note)}`:''}</span>`).join('')}</div>`:''}<div class="acts"><button class="b" onclick="openGymCard('${gid}')">Share card</button><button class="b" onclick="addGymPayment('${gid}','${c.uid}')">Record a payment</button></div></li>`; }).join('');
+  const gyms=c.gyms.map(gid=>{ const g=gymById(gid); if(!g) return ''; const h=shareFor(c,gid); return `<li class="item plain"><button class="who" onclick="openGym('${gid}')"><b>${esc(g.name)}</b><small>${h.pct}%${h.bonus?' and 5% lead bonus':''}. Total ${fmt(h.total)}, paid ${fmt(h.paid)}</small></button><em class="${h.due?'bad':''}">${h.due?fmt(h.due):'—'}<small>${h.due?'to pay now':'nothing due'}</small></em>${h.ledger.length?`<div class="paidlog">${h.ledger.map(x=>`<span>${fmt(x.amount)} on ${esc(fmtDate(x.date)||'an earlier date')}${x.note?`, ${esc(x.note)}`:''}</span>`).join('')}</div>`:''}<div class="acts"><button class="b" onclick="openGymCard('${gid}')">Share card</button><button class="dl" data-dl="card:${gid}" aria-label="Download" title="Download">${icon(ICON.down)}</button><button class="b" onclick="addGymPayment('${gid}','${c.uid}')">Record a payment</button></div></li>`; }).join('');
   const wa=waLink(c.phone);
   const info=[['Runs',c.start?`${nice(c.start)} to ${nice(endOf(c))}`:'Dates not set'],['Length',`${num(c.duration)} ${c.unit==='days'?(num(c.duration)===1?'day':'days'):(num(c.duration)===1?'month':'months')}, ${m.screens} screen${m.screens===1?'':'s'}`],['Price',`${fmt(num(c.rate))} per screen${c.unit==='days'?'':' per month'}${m.disc?', discount '+fmt(m.disc):''}${m.gst?', GST '+fmt(m.gst):''}`],['Gyms',gymNames(c).map(esc).join(', ')||'None selected'],['Contact',[c.contact,c.phone,c.email].filter(Boolean).map(esc).join(', ')||'Not added'],...(c.notes?[['Notes',esc(c.notes)]]:[])];
   el('custView').innerHTML=`<div class="page">
     <button class="back" onclick="renderList()">${icon(ICON.back)}Customers</button>
     ${pageHead(esc(c.client),`<span class="code">${esc(c.code)}</span>${pill(s.label)}`,`${c.phone?`<a class="b" href="tel:${esc(c.phone.replace(/[^\d+]/g,''))}">Call</a>`:''}${wa?`<a class="b" href="${wa}" target="_blank" rel="noopener">WhatsApp</a>`:''}<button class="b" onclick="editCustomer('${id}')">Edit details</button>`)}
-    <div class="makers" role="group" aria-label="Documents"><span>Make</span><button onclick="openDoc('${id}','quotation')">Quotation</button><button onclick="openDoc('${id}','invoice')">Invoice</button><button onclick="openDoc('${id}','receipt')" ${s.received?'':'disabled title="Available after a payment is received"'}>Receipt</button></div>
+    <div class="makers" role="group" aria-label="Documents"><span>Make</span><span class="mk"><button onclick="openDoc('${id}','quotation')">Quotation</button><button class="dl" data-dl="doc:${id}:quotation" aria-label="Download" title="Download">${icon(ICON.down)}</button></span><span class="mk"><button onclick="openDoc('${id}','invoice')">Invoice</button><button class="dl" data-dl="doc:${id}:invoice" aria-label="Download" title="Download">${icon(ICON.down)}</button></span><span class="mk"><button onclick="openDoc('${id}','receipt')" ${s.received?'':'disabled title="Available after a payment is received"'}>Receipt</button>${s.received?`<button class="dl" data-dl="doc:${id}:receipt" aria-label="Download" title="Download">${icon(ICON.down)}</button>`:''}</span></div>
     <div class="progress"><div><span>Received</span><b>${fmt(s.received)}</b></div><div class="r"><span>${s.pending>=1?'Yet to receive':'Fully paid'}</span><b>${s.pending>=1?fmt(s.pending):fmt(s.grand)}</b></div><div class="bar" role="img" aria-label="${pct}% received"><i style="width:${pct}%"></i></div><small>${pct}% of ${fmt(s.grand)}</small></div>
     <section><h2>Payments</h2><ol class="list steps">${pays}${fee}</ol></section>
     <section><h2>Gym shares <span>${fmt(sum(c.gyms,g=>shareFor(c,g).total))} in total</span></h2>${gyms?`<ul class="list">${gyms}</ul>`:'<div class="list pad muted">No gyms selected. Use Edit details to add them.</div>'}</section>
@@ -4469,7 +4482,7 @@ function renderGyms(){
     const x=due.get(g.uid), ads=live().filter(c=>c.gyms.includes(g.uid)&&status_(c).confirmed);
     v.innerHTML=`<div class="page"><button class="back" onclick="navGo('gyms')">${icon(ICON.back)}Gyms</button>
       ${pageHead(esc(g.name),[g.place,`usual share ${num(g.pct??20)}%`,g.contact,g.phone].filter(Boolean).map(esc).join(', '),`${waLink(g.phone)?`<a class="b" href="${waLink(g.phone)}" target="_blank" rel="noopener">WhatsApp</a>`:''}<button class="b" onclick="editGym('${g.uid}')">Edit gym</button>`)}
-      <div class="owe ${x.due?'':'none'}"><div><span>${x.due?'To pay now':'Nothing to pay now'}</span><b>${fmt(x.due)}</b></div><div class="acts"><button class="b" onclick="openGymCard('${g.uid}')">Make share card</button><button class="b" onclick="addGymPayment('${g.uid}')">Record a payment</button>${x.due?`<button class="b primary" onclick="markGymPaid('${g.uid}')">Mark as paid</button>`:''}</div></div>
+      <div class="owe ${x.due?'':'none'}"><div><span>${x.due?'To pay now':'Nothing to pay now'}</span><b>${fmt(x.due)}</b></div><div class="acts"><button class="b" onclick="openGymCard('${g.uid}')">Make share card</button><button class="dl" data-dl="card:${g.uid}" aria-label="Download" title="Download">${icon(ICON.down)}</button><button class="b" onclick="addGymPayment('${g.uid}')">Record a payment</button>${x.due?`<button class="b primary" onclick="markGymPaid('${g.uid}')">Mark as paid</button>`:''}</div></div>
       <section><h2>Campaigns at this gym <span>${ads.length}</span></h2>${ads.length?`<div class="list">${ads.map(c=>{ const h=shareFor(c,g.uid), s=status_(c); return `<button class="item cust" onclick="openCustomer('${c.uid}')"><div class="who"><b>${esc(c.client)}</b><small>${esc(c.code)} ${pill(s.label)}</small></div><div class="split"><small>Share ${fmt(h.total)}, paid ${fmt(h.paid)}</small><div class="bar"><i style="width:${h.total?Math.min(100,h.paid/h.total*100):0}%"></i></div></div><em class="${h.due?'bad':''}">${h.due?fmt(h.due):'—'}<small>${h.due?'due':'nothing due'}</small></em></button>`; }).join('')}</div>`:'<div class="list pad muted">No confirmed campaigns here yet.</div>'}</section>
       ${gymHistory(g.uid)}
       <div class="foot-acts"><span></span><button class="b quiet danger-text" onclick="removeGym('${g.uid}')">Remove this gym</button></div></div>`;
@@ -4952,6 +4965,55 @@ async function disconnectSheet(){
   DB.sheet={...DB.sheet,url:'',at:nowISO()}; setSheetState({}); await commit(); sheetCard();
 }
 const _showViewSheet=showView; showView=function(name){ _showViewSheet(name); if(name==='settings') sheetCard(); };
+
+// ══════════════════════════════════════
+// QUICK DOWNLOAD: a download button beside every Open button
+// ══════════════════════════════════════
+const wait_=ms=>new Promise(r=>setTimeout(r,ms));
+let quickBusy=false;
+async function quickDownload(spec,how){
+  if(quickBusy) return; quickBusy=true;
+  try{
+    const [kind,a,b,c]=spec.split(':');
+    if(kind==='doc') openDoc(a,b,c===undefined?undefined:+c);
+    else if(kind==='card') openGymCard(a);
+    else if(kind==='saved'){ const d=DOCS.find(x=>x.id===a); if(!d) return; loadDoc(d); }
+    await wait_(700);
+    const v=document.body.dataset.view;
+    if(v==='gen') how==='pdf'?printDoc():await docImage();
+    else if(v==='share') how==='pdf'?shPrint():await shImage();
+    else if(v==='inv') how==='pdf'?ivPrint():await ivImage();
+  } finally{ quickBusy=false; }
+}
+function closeDlMenu(){ el('dlMenu')?.remove(); }
+document.addEventListener('click',e=>{
+  const pick=e.target.closest('#dlMenu [data-how]');
+  if(pick){ const spec=el('dlMenu').dataset.spec, how=pick.dataset.how; closeDlMenu(); quickDownload(spec,how); return; }
+  const btn=e.target.closest('[data-dl]'); const open=el('dlMenu');
+  if(open&&(!btn||open.dataset.spec===btn.dataset.dl&&open.dataset.at===btn.dataset.at)){ closeDlMenu(); if(btn) return; }
+  if(!btn) return;
+  closeDlMenu();
+  const r=btn.getBoundingClientRect(), m=document.createElement('div');
+  m.id='dlMenu'; m.dataset.spec=btn.dataset.dl; m.setAttribute('role','menu');
+  m.innerHTML=`<button type="button" role="menuitem" data-how="image">Download image</button><button type="button" role="menuitem" data-how="pdf">Download PDF</button>`;
+  document.body.appendChild(m);
+  const w=m.offsetWidth, h=m.offsetHeight;
+  m.style.left=Math.max(8,Math.min(innerWidth-w-8,r.right-w))+'px';
+  m.style.top=(r.bottom+h+12>innerHeight?r.top-h-6:r.bottom+6)+'px';
+  m.querySelector('button').focus({preventScroll:true}); dlOpenedAt=Date.now();
+});
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeDlMenu(); });
+let dlOpenedAt=0;
+addEventListener('scroll',()=>{ if(Date.now()-dlOpenedAt>400) closeDlMenu(); },true);
+// saved files: the same button beside Open
+const _renderHistory=renderHistory; renderHistory=function(){
+  _renderHistory();
+  document.querySelectorAll('#histTable .td-actions').forEach(td=>{
+    const m=/deleteDoc\((?:"|&quot;)([^"&]+)/.exec(td.innerHTML); if(!m||td.querySelector('.dl')) return;
+    const b=document.createElement('button'); b.className='dl'; b.type='button'; b.title=b.ariaLabel='Download'; b.dataset.dl='saved:'+m[1];
+    b.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true">${ICON.down}</svg>`; td.insertBefore(b,td.querySelector('.danger'));
+  });
+};
 </script>
 </body>
 </html>
