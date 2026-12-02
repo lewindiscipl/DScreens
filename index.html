@@ -1017,6 +1017,14 @@ body{font-family:'Inter',sans-serif;background:#e2e2e2;color:var(--black);font-s
   .sheet-err{color:#a30d25;margin:6px 0;}
   div.sheet-err{background:#fdecef;padding:10px 12px;}
 }
+@media screen{
+  .paidlog{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted);margin:2px 0 4px;}
+  .item.plain .acts{flex-wrap:wrap;}
+}
+@media screen{
+  .nav .nav-logo{height:auto;min-height:44px;max-height:56px;}
+  .nav .nav-logo img{height:auto;width:auto;max-width:170px;max-height:44px;object-fit:contain;flex-shrink:0;}
+}
 
 /* ══════════════════════════════════
    DOCUMENT LAYOUT (screen and print)
@@ -1137,6 +1145,7 @@ body{font-family:'Inter',sans-serif;background:#e2e2e2;color:var(--black);font-s
   #genView .preview-bar .pv-back{order:5;flex-basis:100%;max-width:none;}
   #genView .preview-bar .pb-btn.primary{margin-left:auto;}
 }
+.dh-logo{height:auto;width:auto;max-height:68px;max-width:230px;object-fit:contain;flex-shrink:0;}
 
 </style>
 </head>
@@ -4221,7 +4230,7 @@ function renderOne(){
   const next=c.insts.findIndex(i=>!i.paid&&i.amount>=1);
   const pays=c.insts.map((i,k)=>`<li class="step ${i.paid?'done':i.date&&i.date<today_()?'late':''}"><span class="dot">${i.paid?icon(ICON.check):k+1}</span><div class="who"><b>${esc(i.desc||'Payment')}</b><small>${i.paid?`Received ${short(i.paidOn)}${i.method?' by '+esc(i.method):''}`:i.date?`${i.date<today_()?'Was due':'Due'} ${short(i.date)}`:esc(i.due||'No due date')}</small></div><em>${fmt(i.amount)}</em><div class="acts">${i.paid?`<button class="b quiet" onclick="unpay('${id}',${k})">Undo</button><button class="b" onclick="openDoc('${id}','receipt',${k})">Receipt</button>`:`<button class="b ${k===next?'primary':''}" onclick="pay('${id}',${k})">Mark received</button>`}</div></li>`).join('');
   const fee=s.fee?`<li class="step ${c.creativePaid?'done':''}"><span class="dot">${c.creativePaid?icon(ICON.check):'+'}</span><div class="who"><b>Creative design fee</b><small>${c.creativePaid?'Received':'Not received yet'}</small></div><em>${fmt(s.fee)}</em><div class="acts"><button class="b ${c.creativePaid?'quiet':''}" onclick="payFee('${id}')">${c.creativePaid?'Undo':'Mark received'}</button></div></li>`:'';
-  const gyms=c.gyms.map(gid=>{ const g=gymById(gid); if(!g) return ''; const h=shareFor(c,gid); return `<li class="item plain"><button class="who" onclick="openGym('${gid}')"><b>${esc(g.name)}</b><small>${h.pct}%${h.bonus?' and 5% lead bonus':''}. Total ${fmt(h.total)}, paid ${fmt(h.paid)}</small></button><em class="${h.due?'bad':''}">${h.due?fmt(h.due):'—'}<small>${h.due?'to pay now':'nothing due'}</small></em><div class="acts"><button class="b" onclick="openGymCard('${gid}')">Share card</button></div></li>`; }).join('');
+  const gyms=c.gyms.map(gid=>{ const g=gymById(gid); if(!g) return ''; const h=shareFor(c,gid); return `<li class="item plain"><button class="who" onclick="openGym('${gid}')"><b>${esc(g.name)}</b><small>${h.pct}%${h.bonus?' and 5% lead bonus':''}. Total ${fmt(h.total)}, paid ${fmt(h.paid)}</small></button><em class="${h.due?'bad':''}">${h.due?fmt(h.due):'—'}<small>${h.due?'to pay now':'nothing due'}</small></em>${h.ledger.length?`<div class="paidlog">${h.ledger.map(x=>`<span>${fmt(x.amount)} on ${esc(fmtDate(x.date)||'an earlier date')}${x.note?`, ${esc(x.note)}`:''}</span>`).join('')}</div>`:''}<div class="acts"><button class="b" onclick="openGymCard('${gid}')">Share card</button><button class="b" onclick="addGymPayment('${gid}','${c.uid}')">Record a payment</button></div></li>`; }).join('');
   const wa=waLink(c.phone);
   const info=[['Runs',c.start?`${nice(c.start)} to ${nice(endOf(c))}`:'Dates not set'],['Length',`${num(c.duration)} ${c.unit==='days'?(num(c.duration)===1?'day':'days'):(num(c.duration)===1?'month':'months')}, ${m.screens} screen${m.screens===1?'':'s'}`],['Price',`${fmt(num(c.rate))} per screen${c.unit==='days'?'':' per month'}${m.disc?', discount '+fmt(m.disc):''}${m.gst?', GST '+fmt(m.gst):''}`],['Gyms',gymNames(c).map(esc).join(', ')||'None selected'],['Contact',[c.contact,c.phone,c.email].filter(Boolean).map(esc).join(', ')||'Not added'],...(c.notes?[['Notes',esc(c.notes)]]:[])];
   el('custView').innerHTML=`<div class="page">
@@ -4460,8 +4469,9 @@ function renderGyms(){
     const x=due.get(g.uid), ads=live().filter(c=>c.gyms.includes(g.uid)&&status_(c).confirmed);
     v.innerHTML=`<div class="page"><button class="back" onclick="navGo('gyms')">${icon(ICON.back)}Gyms</button>
       ${pageHead(esc(g.name),[g.place,`usual share ${num(g.pct??20)}%`,g.contact,g.phone].filter(Boolean).map(esc).join(', '),`${waLink(g.phone)?`<a class="b" href="${waLink(g.phone)}" target="_blank" rel="noopener">WhatsApp</a>`:''}<button class="b" onclick="editGym('${g.uid}')">Edit gym</button>`)}
-      <div class="owe ${x.due?'':'none'}"><div><span>${x.due?'To pay now':'Nothing to pay now'}</span><b>${fmt(x.due)}</b></div><div class="acts"><button class="b" onclick="openGymCard('${g.uid}')">Make share card</button>${x.due?`<button class="b primary" onclick="markGymPaid('${g.uid}')">Mark as paid</button>`:''}</div></div>
+      <div class="owe ${x.due?'':'none'}"><div><span>${x.due?'To pay now':'Nothing to pay now'}</span><b>${fmt(x.due)}</b></div><div class="acts"><button class="b" onclick="openGymCard('${g.uid}')">Make share card</button><button class="b" onclick="addGymPayment('${g.uid}')">Record a payment</button>${x.due?`<button class="b primary" onclick="markGymPaid('${g.uid}')">Mark as paid</button>`:''}</div></div>
       <section><h2>Campaigns at this gym <span>${ads.length}</span></h2>${ads.length?`<div class="list">${ads.map(c=>{ const h=shareFor(c,g.uid), s=status_(c); return `<button class="item cust" onclick="openCustomer('${c.uid}')"><div class="who"><b>${esc(c.client)}</b><small>${esc(c.code)} ${pill(s.label)}</small></div><div class="split"><small>Share ${fmt(h.total)}, paid ${fmt(h.paid)}</small><div class="bar"><i style="width:${h.total?Math.min(100,h.paid/h.total*100):0}%"></i></div></div><em class="${h.due?'bad':''}">${h.due?fmt(h.due):'—'}<small>${h.due?'due':'nothing due'}</small></em></button>`; }).join('')}</div>`:'<div class="list pad muted">No confirmed campaigns here yet.</div>'}</section>
+      ${gymHistory(g.uid)}
       <div class="foot-acts"><span></span><button class="b quiet danger-text" onclick="removeGym('${g.uid}')">Remove this gym</button></div></div>`;
     return;
   }
@@ -4492,6 +4502,37 @@ async function editGym(id){
 async function removeGym(id){
   if(!await ask({title:'Remove this gym?',text:'It leaves the list. Past campaigns keep it.',ok:'Remove',danger:true})) return;
   const g=gymById(id); g.off=true; g.updatedAt=nowISO(); gymMode=null; el('gymsView').innerHTML=''; await commit();
+}
+// every payment made to a gym, newest first. Payments recorded here count everywhere:
+// what is due, the gym's share card, the customer page and the Google Sheet.
+function gymPayments(gid){
+  return live().flatMap(c=>((c.gymPaid||{})[gid]||[]).map(x=>({c,x}))).sort((a,b)=>String(b.x.date||'').localeCompare(String(a.x.date||'')));
+}
+function gymHistory(gid){
+  const list=gymPayments(gid); if(!list.length) return '';
+  return `<section><h2>Payments made <span>${fmt(sum(list,y=>y.x.amount))}</span></h2><ul class="list">${list.map(({c,x})=>`<li class="item plain"><div class="who"><b>${fmt(x.amount)}</b><small>${esc(fmtDate(x.date)||'No date')}, for ${esc(c.client)} (${esc(c.code)})${x.note?`, ${esc(x.note)}`:x.card?', with a share card':''}</small></div>${x.id?`<div class="acts"><button class="b quiet danger-text" onclick="removeGymPayment('${c.uid}','${gid}','${x.id}')">Remove</button></div>`:''}</li>`).join('')}</ul></section>`;
+}
+async function addGymPayment(gid,campId){
+  const g=gymById(gid); if(!g) return;
+  const rows=live().filter(c=>c.gyms.includes(gid)&&status_(c).confirmed);
+  if(!rows.length) return toast('No confirmed campaigns at this gym yet','err');
+  const pick=campId&&rows.find(c=>c.uid===campId)?campId:(rows.find(c=>shareFor(c,gid).left>0)||rows[0]).uid;
+  const opts=rows.map(c=>{ const h=shareFor(c,gid); return `<option value="${c.uid}" ${c.uid===pick?'selected':''}>${esc(c.code)} ${esc(c.client)}, paid ${fmt(h.paid)} of ${fmt(h.total)}</option>`; }).join('');
+  const v=await ask({title:`Record a payment to ${esc(g.name)}`,text:'Use this for money you already paid them, such as an earlier month.',ok:'Save payment',
+    fields:`<label class="fl"><span>For which campaign</span><select name="camp">${opts}</select></label><div class="g2"><label class="fl"><span>Amount paid (₹)</span><input name="amount" type="number" inputmode="decimal" min="0" step="any" placeholder="500"></label><label class="fl"><span>Paid on</span><input name="date" type="date" value="${today_()}"></label></div><label class="fl"><span>Note (optional)</span><input name="note" placeholder="e.g. UPI, October"></label>`});
+  if(!v) return;
+  const amount=Math.round(+v.amount||0);
+  if(amount<1) return toast('Enter the amount you paid','err');
+  const c=campById(v.camp); if(!c) return;
+  const h=shareFor(c,gid);
+  if(h.paid+amount>h.total+1&&!await ask({title:'More than their share',text:`${esc(c.client)}: their total share is ${fmt(h.total)} and ${fmt(h.paid)} is already recorded. Save this anyway?`,ok:'Save anyway'})) return;
+  c.gymPaid=c.gymPaid||{}; c.gymPaid[gid]=[...(c.gymPaid[gid]||[]),{id:uid('p'),card:'',date:v.date||today_(),amount,note:v.note.trim(),insts:[]}];
+  stampLedger(c,gid); touch(c,false); toast('Payment recorded','ok'); await commit();
+}
+async function removeGymPayment(campId,gid,id){
+  const c=campById(campId); if(!c) return;
+  if(!await ask({title:'Remove this payment?',text:'The amount goes back to what you owe this gym.',ok:'Remove',danger:true})) return;
+  c.gymPaid[gid]=(c.gymPaid[gid]||[]).filter(x=>x.id!==id); stampLedger(c,gid); touch(c,false); await commit();
 }
 async function markGymPaid(gid){
   const rows=live().filter(c=>c.gyms.includes(gid)).map(c=>({c,h:shareFor(c,gid)})).filter(x=>x.h.due>0);
@@ -4716,7 +4757,13 @@ const SHEET_SCRIPT=`// DISCIPL Screens: receives data from the website and write
 // (Execute as: Me, Who has access: Anyone). Keep this code private.
 const SECRET = '__SECRET__';
 
+// Opening the web app link in a browser shows this, so you can check the link works.
+function doGet() {
+  return reply({ ok: true, message: 'DISCIPL sheet link is working. Go back to the website and press Connect sheet.' });
+}
+
 function doPost(e) {
+  if (!e || !e.postData) return reply({ ok: false, error: 'This only runs when the website sends data. Do not press Run. Deploy it and use the link.' });
   var lock = LockService.getScriptLock();
   try {
     var data = JSON.parse(e.postData.contents);
@@ -4749,7 +4796,7 @@ function writeTab(ss, tab) {
     return row.map(function (value, c) {
       if (typeof value !== 'string' || value === '') return value;
       if (r > 0 && tab.types[c] === 'date' && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(value)) return value;
-      return "'" + value; // typed text stays text and is never run as a formula
+      return /^[=+\-@]/.test(value) ? "'" + value : value; // text that looks like a formula stays text
     });
   });
   if (sheet.getMaxRows() < rows.length + 1) sheet.insertRowsAfter(sheet.getMaxRows(), rows.length + 1 - sheet.getMaxRows());
@@ -4791,6 +4838,8 @@ function sheetTabs(){
   const shares=conf.flatMap(({c})=>c.gyms.map(id=>({c,g:gymById(id),h:shareFor(c,id)}))).filter(x=>x.g).sort((a,b)=>locName(a.g).localeCompare(locName(b.g))||String(a.c.code).localeCompare(String(b.c.code)));
   const gymTab=tab('Gym shares',[['Gym'],['Area'],['Campaign ID'],['Customer'],['Share %','num'],['Lead bonus','money'],['Total share','money'],['Earned so far','money'],['Paid','money'],['To pay now','money']],
     shares.map(({c,g,h})=>[g.name,g.place||'',c.code,c.client,h.pct,whole(h.bonus),whole(h.total),whole(h.earned),whole(h.paid),whole(h.due)]));
+  const payouts=tab('Gym payments',[['Date','date'],['Gym'],['Campaign ID'],['Customer'],['Amount','money'],['Note']],
+    DB.gyms.flatMap(g=>gymPayments(g.uid).map(({c,x})=>[x.date||'',g.name,c.code,c.client,whole(x.amount),x.note||(x.card?'Share card':'')])).sort((a,b)=>String(b[0]).localeCompare(String(a[0]))));
   const expenses=tab('Expenses',[['Expense'],['Category'],['Amount','money'],['Date','date']],
     DB.expenses.slice().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))||String(a.uid).localeCompare(String(b.uid))).map(e=>[e.name||'',e.cat||'',whole(e.amount),e.date||'']));
   const all=sum(conf,x=>x.s.received), campaign=sum(conf,x=>Math.round(x.s.net*x.s.ratio)), earned=sum(shares,x=>x.h.earned), spent=sum(DB.expenses,e=>whole(e.amount));
@@ -4798,7 +4847,7 @@ function sheetTabs(){
     ['Received from customers, all',whole(all)],['Of that, GST and creative fees',whole(all-campaign)],['Campaign money received',campaign],
     ['Gym share on money received',earned],['Expenses',spent],['Net left (campaign money less gym share and expenses)',campaign-earned-spent],
     ['Yet to receive from customers',whole(sum(conf,x=>x.s.pending))],['Gym share paid so far',whole(sum(shares,x=>x.h.paid))],['Gym share to pay now',whole(sum(shares,x=>x.h.due))]]);
-  return [summary,customers,payments,gymTab,expenses];
+  return [summary,customers,payments,gymTab,payouts,expenses];
 }
 // the time of the newest change in the data being sent
 function dataStamp(){
@@ -4812,11 +4861,13 @@ async function sendSheet(url,force){
   const tabs=sheetTabs(), sig=url+stable(tabs), ctl=new AbortController(), timer=setTimeout(()=>ctl.abort(),45000);
   try{
     let out;
+    let r;
     try{
       // a plain-text body keeps the browser from asking permission first, which Apps Script cannot answer
-      const r=await fetch(url,{method:'POST',body:JSON.stringify({key:DB.sheet.key,stamp:dataStamp(),force:!!force,tabs}),signal:ctl.signal});
-      out=await r.json();
-    }catch(e){ throw new Error('Could not reach the sheet. Check the internet and the link, and that access in the deployment is set to Anyone.'); }
+      r=await fetch(url,{method:'POST',body:JSON.stringify({key:DB.sheet.key,stamp:dataStamp(),force:!!force,tabs}),signal:ctl.signal});
+    }catch(e){ throw new Error('The browser could not reach the link. Check the internet. Then open the link in a new tab: if it asks you to sign in, redeploy with "Who has access" set to Anyone.'); }
+    try{ out=await r.json(); }
+    catch(e){ throw new Error('Google answered with a page instead of data. In Apps Script press Deploy, then Manage deployments, set "Who has access" to Anyone, and deploy a new version. Then paste the link again.'); }
     if(!out.ok) throw new Error(out.error==='code'?'The script in the sheet has a different code. Copy the script again, paste it, and deploy a new version.':'The sheet reported a problem: '+out.error);
     setSheetState({sig:out.skipped?'':sig,at:out.skipped?sheetState().at:nowISO(),url:out.url||'',name:out.name||'',error:''});
     return out;
@@ -4840,7 +4891,7 @@ function sheetCard(){
     box.dataset.on=String(!!url);
     box.innerHTML=`<h3>Google Sheet</h3>`+(url?`<div id="sheetNow" role="status"></div>
       <div class="sheet-acts"><a class="b primary" id="sheetOpen" target="_blank" rel="noopener">Open sheet</a><button type="button" class="b" onclick="sendSheetNow(this)">Send now</button><button type="button" class="b" onclick="copyScript()">Copy script</button><button type="button" class="b quiet" onclick="disconnectSheet()">Disconnect</button></div>
-      <div class="hint">Changes are sent from any device after they are saved. The tabs Summary, Customers, Payments, Gym shares and Expenses are rewritten each time, so put your own notes in other tabs. Anyone you share the sheet with can see the money figures.</div>`
+      <div class="hint">Changes are sent from any device after they are saved. The tabs Summary, Customers, Payments, Gym shares, Gym payments and Expenses are rewritten each time, so put your own notes in other tabs. Anyone you share the sheet with can see the money figures.</div>`
     :`<div class="hint">Your customers, payments, gym shares and expenses appear in your own Google Sheet and update by themselves. Setting it up takes about five minutes, once, on a computer.</div>
       <ol class="sheet-steps">
         <li>Make a blank Google Sheet (type <b>sheets.new</b> in the address bar).</li>
