@@ -1038,6 +1038,26 @@ body{font-family:'Inter',sans-serif;background:#e2e2e2;color:var(--black);font-s
   #dlMenu button:hover,#dlMenu button:focus-visible{background:var(--mist);outline:0;}
 }
 @media screen{ .makers .mk button.dl{background:#fff;color:var(--ink);border:1px solid #d5d6dc;width:36px;padding:0;} .makers{justify-content:flex-start;flex-wrap:wrap;gap:8px 14px;} .makers>span:first-child{margin-right:6px;} }
+@media screen{
+  .tiles .tile{position:relative;display:flex;}.tiles .tile>button:first-child{flex:1;min-width:0;padding-right:54px;}
+  .tiles button.tile-dl{position:absolute;top:10px;right:10px;width:36px;height:36px;padding:0;align-items:center;justify-content:center;flex-direction:row;border-radius:9px;}
+  .bk-open svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;margin-right:6px;}
+  dialog.wide{width:min(560px,calc(100vw - 28px));}
+  dialog .bk{max-height:calc(100dvh - 28px);overflow-y:auto;}
+  .bk fieldset{border:0;padding:0;margin:0 0 14px;}
+  .bk legend{font:650 13px 'Inter',sans-serif;margin-bottom:8px;width:100%;display:flex;justify-content:space-between;align-items:center;padding:0;}
+  .bk-all button{border:0;background:none;color:var(--red);font:600 12.5px 'Inter',sans-serif;cursor:pointer;padding:2px 6px;}
+  .bk-types{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .bk-types label,.bk-list label{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;font-weight:600;}
+  .bk input[type=checkbox]{width:18px;height:18px;accent-color:var(--red);flex:none;margin:0;}
+  .bk-list{max-height:200px;overflow-y:auto;display:grid;gap:6px;border-radius:10px;}
+  .bk-list label{font-weight:500;}.bk-list b{display:block;font-weight:650;}.bk-list small{color:var(--muted);}
+  .bk-opts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;}
+  .bk-opts label{display:grid;gap:5px;font:600 12.5px 'Inter',sans-serif;}
+  .bk-opts select{min-height:42px;border:1px solid #dcdde2;border-radius:10px;padding:8px 10px;font:14px 'Inter',sans-serif;background:#fff;}
+  .bk-bar{height:8px;background:var(--line);border-radius:6px;overflow:hidden;margin-bottom:12px;}.bk-bar i{display:block;height:100%;background:var(--red);transition:width .2s;}
+}
+@media screen and (max-width:900px){ .tiles{grid-template-columns:1fr 1fr;} .tiles .tile>button:first-child{padding-right:50px;} .tiles button.tile-dl{top:8px;right:8px;} }
 
 /* ══════════════════════════════════
    DOCUMENT LAYOUT (screen and print)
@@ -5013,6 +5033,131 @@ const _renderHistory=renderHistory; renderHistory=function(){
     const b=document.createElement('button'); b.className='dl'; b.type='button'; b.title=b.ariaLabel='Download'; b.dataset.dl='saved:'+m[1];
     b.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true">${ICON.down}</svg>`; td.insertBefore(b,td.querySelector('.danger'));
   });
+};
+
+// ══════════════════════════════════════
+// DOWNLOAD MANY: choose what, for whom, and get each as its own file
+// ══════════════════════════════════════
+const BULK_TYPES=[['quotation','Quotations'],['invoice','Invoices'],['receipt','Receipts'],['card','Gym share cards']];
+let bulkState=null, bulkStop=false, bulkRunning=false;
+const gymHasCard=gid=>gymCard(gid).campaigns.length>0;
+function bulkSpecs(){
+  const st=bulkState, out=[];
+  live().filter(c=>st.cust.has(c.uid)).slice().reverse().forEach(c=>{
+    const s=status_(c);
+    if(st.types.has('quotation')&&s.label!=='Cancelled') out.push('doc:'+c.uid+':quotation');
+    if(st.types.has('invoice')&&s.confirmed) out.push('doc:'+c.uid+':invoice');
+    if(st.types.has('receipt')&&s.confirmed){
+      const paid=c.insts.map((x,k)=>x.paid?k:-1).filter(k=>k>=0);
+      paid.forEach(k=>out.push(`doc:${c.uid}:receipt:${k}`));
+      if(!paid.length&&c.creativePaid) out.push(`doc:${c.uid}:receipt:0`);
+    }
+  });
+  if(st.types.has('card')) activeGyms().filter(g=>st.gyms.has(g.uid)&&gymHasCard(g.uid)).forEach(g=>out.push('card:'+g.uid));
+  return out;
+}
+function openBulk(preset){
+  const custs=live(), gyms=activeGyms().filter(g=>gymHasCard(g.uid));
+  bulkState=bulkState||{types:new Set(['invoice']),cust:new Set(),gyms:new Set(),format:'image',zip:false};
+  if(preset==='gyms'){ bulkState.types=new Set(['card']); bulkState.gyms=new Set(gyms.map(g=>g.uid)); }
+  else if(preset==='cust'){ if(bulkState.types.has('card')&&bulkState.types.size===1) bulkState.types=new Set(['invoice']); }
+  bulkState.cust=new Set([...bulkState.cust].filter(id=>campById(id))); bulkState.gyms=new Set([...bulkState.gyms].filter(id=>gyms.some(g=>g.uid===id)));
+  drawBulk();
+  const d=el('dlg'); d.classList.add('wide'); d.onclose=()=>{ d.classList.remove('wide'); };
+  if(!d.open) d.showModal();
+}
+function drawBulk(){
+  const st=bulkState, d=el('dlg'), custs=live(), gyms=activeGyms().filter(g=>gymHasCard(g.uid));
+  const needCust=['quotation','invoice','receipt'].some(t=>st.types.has(t)), needGym=st.types.has('card');
+  const n=bulkSpecs().length;
+  const list=(kind,rows)=>`<div class="bk-list">${rows.length?rows.map(([id,a,b])=>`<label><input type="checkbox" data-bk="${kind}" value="${id}" ${st[kind].has(id)?'checked':''}><span><b>${esc(a)}</b><small>${esc(b)}</small></span></label>`).join(''):'<p class="muted">Nothing to choose yet.</p>'}</div>`;
+  d.innerHTML=`<form method="dialog" novalidate class="bk"><h2>Download many</h2><p>Pick the documents and who they are for. Each one is saved as its own file.</p>
+    <fieldset><legend>What to download</legend><div class="bk-types">${BULK_TYPES.map(([k,l])=>`<label><input type="checkbox" data-bk="type" value="${k}" ${st.types.has(k)?'checked':''}>${l}</label>`).join('')}</div></fieldset>
+    ${needCust?`<fieldset><legend>Customers <span class="bk-all"><button type="button" data-all="cust">All</button><button type="button" data-none="cust">None</button></span></legend>${list('cust',custs.map(c=>[c.uid,c.client,`${c.code}, ${status_(c).label}`]))}</fieldset>`:''}
+    ${needGym?`<fieldset><legend>Gyms <span class="bk-all"><button type="button" data-all="gyms">All</button><button type="button" data-none="gyms">None</button></span></legend>${list('gyms',gyms.map(g=>[g.uid,g.name,`${g.place||''}${shareDueText(g.uid)}`]))}</fieldset>`:''}
+    <div class="bk-opts"><label>Format<select data-bk="format"><option value="image" ${st.format==='image'?'selected':''}>Image (PNG)</option><option value="pdf" ${st.format==='pdf'?'selected':''}>PDF</option></select></label>
+      <label>Save as<select data-bk="zip"><option value="" ${st.zip?'':'selected'}>Separate files</option><option value="1" ${st.zip?'selected':''}>One zip folder</option></select></label></div>
+    <p class="note">${st.zip?'':'Your browser may ask to allow several downloads. Choose Allow. '}Quotations skip cancelled customers. Invoices and receipts are for confirmed customers, one receipt for each payment received.</p>
+    <div class="dlg-acts"><button type="button" class="b" data-bkx>Cancel</button><button type="button" class="b primary" data-bkgo ${n?'':'disabled'}>${n?`Download ${n} file${n===1?'':'s'}`:'Nothing chosen yet'}</button></div></form>`;
+  d.querySelector('[data-bkx]').onclick=()=>d.close();
+  d.querySelector('[data-bkgo]').onclick=()=>runBulk(bulkSpecs(),st.format,st.zip);
+}
+const shareDueText=gid=>{ const x=gymDueList().find(y=>y.g.uid===gid); return x&&x.due?`, ${fmt(x.due)} to pay`:''; };
+document.addEventListener('change',e=>{
+  const t=e.target; if(!t.dataset||!t.dataset.bk||!bulkState||!el('dlg').open) return;
+  const k=t.dataset.bk, st=bulkState;
+  if(k==='type'){ t.checked?st.types.add(t.value):st.types.delete(t.value); if(t.value==='card'&&t.checked&&!st.gyms.size) activeGyms().filter(g=>gymHasCard(g.uid)).forEach(g=>st.gyms.add(g.uid)); }
+  else if(k==='format') st.format=t.value; else if(k==='zip') st.zip=!!t.value;
+  else t.checked?st[k].add(t.value):st[k].delete(t.value);
+  const keep=el('dlg').querySelector('.bk')?.scrollTop; drawBulk();
+});
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-all],[data-none]'); if(!b||!bulkState) return;
+  const k=b.dataset.all||b.dataset.none, ids=k==='cust'?live().map(c=>c.uid):activeGyms().filter(g=>gymHasCard(g.uid)).map(g=>g.uid);
+  ids.forEach(id=>b.dataset.all?bulkState[k].add(id):bulkState[k].delete(id)); drawBulk();
+});
+
+// opens one item in the usual screens, takes its picture, and gives back a name and a canvas
+async function grabOne(spec){
+  const [kind,a,b,c]=spec.split(':');
+  let id,width,name;
+  if(kind==='doc'){ openDoc(a,b,c===undefined?undefined:+c); id='docPreview'; width=794; }
+  else { openGymCard(a); if(document.body.dataset.view!=='share') return null; id='shareCard'; width=580; }
+  await wait_(500);
+  name=kind==='doc'?docFileName():shFileName();
+  return {name,canvas:await captureCard(id,width)};
+}
+const blobOf=canvas=>new Promise(ok=>canvas.toBlob(ok,'image/png'));
+async function pdfOf(canvas,isDoc){
+  if(!window.jspdf) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+  const pdf=new window.jspdf.jsPDF({unit:'pt',format:'a4',compress:true}), W=595.28, H=841.89, m=isDoc?0:36;
+  let w=W-2*m, h=w*canvas.height/canvas.width; if(h>H-2*m){ h=H-2*m; w=h*canvas.width/canvas.height; }
+  pdf.addImage(canvas.toDataURL('image/png'),'PNG',(W-w)/2,m,w,h,undefined,'FAST');
+  return pdf.output('blob');
+}
+async function runBulk(specs,format,zip,quiet){
+  if(bulkRunning||!specs.length) return; bulkRunning=true; bulkStop=false;
+  const prev=document.body.dataset.view, d=el('dlg'), files=[], used=new Map(), skipped=[];
+  const progress=(i,label)=>{ if(quiet) return; d.innerHTML=`<form method="dialog" novalidate><h2>Making your files</h2><p>${i} of ${specs.length}${label?`: ${esc(label)}`:''}</p><div class="bk-bar"><i style="width:${Math.round(i/specs.length*100)}%"></i></div><div class="dlg-acts"><button type="button" class="b" id="bkStop">Stop</button></div></form>`; d.querySelector('#bkStop').onclick=()=>{ bulkStop=true; }; };
+  if(quiet) toast('Preparing the download','ok'); else progress(0,'');
+  const save=(name,blob)=>{ download_(name,blob); return wait_(400); };
+  try{
+    for(let i=0;i<specs.length&&!bulkStop;i++){
+      let item;
+      try{ item=await grabOne(specs[i]); }catch(e){ item=null; }
+      if(!item){ skipped.push(specs[i]); progress(i+1,''); continue; }
+      const n=(used.get(item.name)||0)+1; used.set(item.name,n);
+      const base=n>1?`${item.name} (${n})`:item.name, isDoc=specs[i].startsWith('doc');
+      const blob=format==='pdf'?await pdfOf(item.canvas,isDoc):await blobOf(item.canvas), file=base+(format==='pdf'?'.pdf':'.png');
+      progress(i+1,base);
+      if(zip) files.push([file,blob]); else await save(file,blob);
+    }
+    if(zip&&files.length){
+      if(!window.JSZip) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');
+      const z=new JSZip(); files.forEach(([n,b])=>z.file(n,b));
+      await save(`DISCIPL files ${today_()}.zip`,await z.generateAsync({type:'blob'}));
+    }
+    const done=zip?files.length:used.size?[...used.values()].reduce((a,b)=>a+b,0):0;
+    toast(bulkStop?`Stopped after ${done} file${done===1?'':'s'}`:skipped.length?`${done} downloaded, ${skipped.length} skipped`:`${done} file${done===1?'':'s'} downloaded`,skipped.length||bulkStop?'':'ok');
+  }catch(e){ toast('Could not make the files. Check your internet, then try again.','err'); }
+  finally{
+    bulkRunning=false; if(d.open) d.close();
+    showView(prev); refreshAuto(); if(prev==='gyms') renderGyms(); if(prev==='cust'&&custMode.view==='list') custRows();
+  }
+}
+// one click for one gym, from the gym list
+function gymQuick(gid,btn){ if(bulkRunning) return; runBulk(['card:'+gid],'image',false,true); }
+
+// buttons on the lists
+const _renderListB=renderList; renderList=function(){ _renderListB(); const a=document.querySelector('#custView .page-top .acts'); if(a&&!a.querySelector('.bk-open')) a.insertAdjacentHTML('afterbegin',`<button class="b bk-open" onclick="openBulk('cust')">${icon(ICON.down)}Download many</button>`); };
+const _gymRowsB=gymRows; gymRows=function(){
+  _gymRowsB();
+  document.querySelectorAll('#gymRows .tiles>button').forEach(btn=>{
+    const m=/openGym\('([^']+)'\)/.exec(btn.getAttribute('onclick')||''); if(!m||btn.parentNode.classList.contains('tile')) return;
+    const w=document.createElement('div'); w.className='tile'; btn.replaceWith(w); w.appendChild(btn);
+    if(gymHasCard(m[1])){ const d=document.createElement('button'); d.type='button'; d.className='dl tile-dl'; d.title=d.ariaLabel='Download share card'; d.setAttribute('onclick',`gymQuick('${m[1]}')`); d.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true">${ICON.down}</svg>`; w.appendChild(d); }
+  });
+  const a=document.querySelector('#gymsView .page-top .acts'); if(a&&!a.querySelector('.bk-open')) a.insertAdjacentHTML('afterbegin',`<button class="b bk-open" onclick="openBulk('gyms')">${icon(ICON.down)}Download many</button>`);
 };
 </script>
 </body>
