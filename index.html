@@ -3886,7 +3886,7 @@ function importRecords(old){
     const c=Object.assign(blankCamp(),{uid:uidc,code,createdAt:d.createdAt||nowISO(),client:d.clientName||'No name',contact:d.contactPerson||'',phone:d.clientPhone||'',email:d.clientEmail||'',address:d.clientAddress||'',gstin:d.clientGstin||'',
       stage:docs.some(x=>x.campStatus==='Cancelled')?'Cancelled':of('invoice')||of('receipt')||['Approved','Active','Completed'].includes(d.campStatus)?'Confirmed':'Quote',
       gyms,screens:d.screens===gyms.length?'':d.screens,duration:d.duration,unit:d.durationUnit||'months',start:d.startDate||'',end:d.endDate||'',rate:d.rate,discount:d.discount||'',
-      creativeOn:!!d.creativeOn,creativeFee:d.creativeFee||'',creativeCount:d.creativeCount||1,creativePaid:docs.some(x=>x.creativePaid),gstOn:!!d.gstOn,gstType:d.gstType||'intra',gstRate:d.gstRate||18,notes:d.notes||'',terms:['full','two','three'].includes(d.payTerms)?d.payTerms:'custom'});
+      creativeOn:!!d.creativeOn,creativeFee:d.creativeFee||'',creativeCount:d.creativeCount||1,creativePaid:docs.some(x=>x.creativePaid),gstOn:!!d.gstOn,gstIncl:false,gstType:d.gstType||'intra',gstRate:d.gstRate||18,notes:d.notes||'',terms:['full','two','three'].includes(d.payTerms)?d.payTerms:'custom'});
     const m=money_(c);
     c.insts=(d.installments?.length?d.installments:[{desc:'Full Payment',due:'Before Campaign Start',amount:m.billed}]).map((x,k)=>{
       const paid=docs.some(o=>o.installments?.[k]?.paid)||docs.some(o=>o.payStatus==='Paid');
@@ -3934,11 +3934,14 @@ function nextCode(){
   return 'CMP-'+pad(nums.length?Math.max(...nums)+1:1);
 }
 const termCount={full:1,two:2,three:3};
+let DOC_INCL=null;
 function money_(c){
   const screens=has(c.screens)?num(c.screens):c.gyms.length||1, days=c.unit==='days';
-  const gross=screens*(days?1:num(c.duration))*num(c.rate), disc=num(c.discount), net=Math.max(0,gross-disc);
-  const fee=c.creativeOn?num(c.creativeFee):0, taxable=net+fee, gst=c.gstOn?taxable*num(c.gstRate)/100:0;
-  return {screens,gross,disc,net,fee,gst,grand:taxable+gst,billed:taxable+gst-fee};
+  // prices typed as "GST included" are split here, so net/revenue never contains GST
+  const incl=!!(c.gstOn&&c.gstIncl), k=incl?1+num(c.gstRate)/100:1;
+  const gross=screens*(days?1:num(c.duration))*num(c.rate)/k, disc=num(c.discount)/k, net=Math.max(0,gross-disc);
+  const fee=c.creativeOn?num(c.creativeFee)/k:0, taxable=net+fee, gst=c.gstOn?taxable*num(c.gstRate)/100:0;
+  return {screens,gross,disc,net,fee,gst,incl,grand:taxable+gst,billed:taxable+gst-fee};
 }
 const endAuto=c=>c.start&&num(c.duration)?addDays(c.unit==='days'?addDays(c.start,num(c.duration)):addMonths(c.start,num(c.duration)),-1):'';
 const endOf=c=>c.end||endAuto(c);
@@ -4020,11 +4023,11 @@ function fillDoc(c,type,inst,keep){
     screens:m.screens,duration:c.duration,startDate:c.start,endDate:endOf(c),notes:c.notes,campNum:c.code,
     campStatus:s.label==='Cancelled'?'Cancelled':!s.confirmed?'Sent':s.label==='Running'?'Active':s.label==='Ended'?'Completed':'Approved'};
   for(const k in set) sv(k,set[k]??'');
-  sv('durationUnit',c.unit); lastUnit=c.unit; sv('rate',c.rate); sv('discount',c.discount||0);
+  sv('durationUnit',c.unit); lastUnit=c.unit; const ik=m.incl?1+num(c.gstRate)/100:1; DOC_INCL=m.incl?{rate:num(c.rate)}:null; sv('rate',m.incl?num(c.rate)/ik:c.rate); sv('discount',m.incl?num(c.discount)/ik:(c.discount||0));
   const names=new Set(c.gyms.map(gymById).filter(Boolean).map(locName));
   document.querySelectorAll('#locGrid input').forEach(x=>x.checked=names.has(x.value));
   el('screenWarn').classList.toggle('show',names.size>0&&m.screens!==names.size);
-  el('creativeEnabled').checked=!!c.creativeOn; onCreativeToggle(); sv('creativeFee',c.creativeFee||0); sv('creativeCount',c.creativeCount||1);
+  el('creativeEnabled').checked=!!c.creativeOn; onCreativeToggle(); sv('creativeFee',m.incl?num(c.creativeFee)/ik:(c.creativeFee||0)); sv('creativeCount',c.creativeCount||1);
   el('gstEnabled').checked=!!c.gstOn; el('gstWrap').style.display=c.gstOn?'block':'none'; sv('gstType',c.gstType||'intra'); sv('gstRate',c.gstRate||18);
   const upto=type==='quotation'?[]:c.insts.map((x,k)=>x.paid&&(type!=='receipt'||(x.paidOn||'')<(c.insts[inst]?.paidOn||'')||((x.paidOn||'')===(c.insts[inst]?.paidOn||'')&&k<=inst))?k:-1).filter(k=>k>=0);
   installments=c.insts.map((x,k)=>({desc:x.desc,due:x.due||(x.date?fmtDate(x.date):''),amount:x.amount,paid:upto.includes(k)}));
@@ -4324,7 +4327,7 @@ function renderOne(){
   const fee=s.fee?`<li class="step ${c.creativePaid?'done':''}"><span class="dot">${c.creativePaid?icon(ICON.check):'+'}</span><div class="who"><b>Creative design fee</b><small>${c.creativePaid?'Received':'Not received yet'}</small></div><em>${fmt(s.fee)}</em><div class="acts"><button class="b ${c.creativePaid?'quiet':''}" onclick="payFee('${id}')">${c.creativePaid?'Undo':'Mark received'}</button></div></li>`:'';
   const gyms=c.gyms.map(gid=>{ const g=gymById(gid); if(!g) return ''; const h=shareFor(c,gid); return `<li class="item plain"><button class="who" onclick="openGym('${gid}')"><b>${esc(g.name)}</b><small>${h.pct}%${h.bonus?' and 5% lead bonus':''}. Total ${fmt(h.total)}, paid ${fmt(h.paid)}</small></button><em class="${h.due?'bad':''}">${h.due?fmt(h.due):'—'}<small>${h.due?'to pay now':'nothing due'}</small></em>${h.ledger.length?`<div class="paidlog">${h.ledger.map(x=>`<span>${fmt(x.amount)} on ${esc(fmtDate(x.date)||'an earlier date')}${x.note?`, ${esc(x.note)}`:''}</span>`).join('')}</div>`:''}<div class="acts"><button class="b" onclick="openGymCard('${gid}')">Share card</button><button class="dl" data-dl="card:${gid}" aria-label="Download" title="Download">${icon(ICON.down)}</button><button class="b" onclick="addGymPayment('${gid}','${c.uid}')">Record a payment</button></div></li>`; }).join('');
   const wa=waLink(c.phone);
-  const info=[['Runs',c.start?`${nice(c.start)} to ${nice(endOf(c))}`:'Dates not set'],['Length',`${num(c.duration)} ${c.unit==='days'?(num(c.duration)===1?'day':'days'):(num(c.duration)===1?'month':'months')}, ${m.screens} screen${m.screens===1?'':'s'}`],['Price',`${fmt(num(c.rate))} per screen${c.unit==='days'?'':' per month'}${m.disc?', discount '+fmt(m.disc):''}${m.gst?', GST '+fmt(m.gst):''}`],['Gyms',gymNames(c).map(esc).join(', ')||'None selected'],['Contact',[c.contact,c.phone,c.email].filter(Boolean).map(esc).join(', ')||'Not added'],...(c.notes?[['Notes',esc(c.notes)]]:[])];
+  const info=[['Runs',c.start?`${nice(c.start)} to ${nice(endOf(c))}`:'Dates not set'],['Length',`${num(c.duration)} ${c.unit==='days'?(num(c.duration)===1?'day':'days'):(num(c.duration)===1?'month':'months')}, ${m.screens} screen${m.screens===1?'':'s'}`],['Price',`${fmt(num(c.rate))}${m.incl?' (GST included)':''} per screen${c.unit==='days'?'':' per month'}${m.disc?', discount '+fmt(m.disc):''}${m.gst?', GST '+fmt(m.gst):''}`],['Gyms',gymNames(c).map(esc).join(', ')||'None selected'],['Contact',[c.contact,c.phone,c.email].filter(Boolean).map(esc).join(', ')||'Not added'],...(c.notes?[['Notes',esc(c.notes)]]:[])];
   el('custView').innerHTML=`<div class="page">
     <button class="back" onclick="renderList()">${icon(ICON.back)}Customers</button>
     ${pageHead(esc(c.client),`<span class="code">${esc(c.code)}</span>${pill(s.label)}`,`${c.phone?`<a class="b" href="tel:${esc(c.phone.replace(/[^\d+]/g,''))}">Call</a>`:''}${wa?`<a class="b" href="${wa}" target="_blank" rel="noopener">WhatsApp</a>`:''}<button class="b" onclick="editCustomer('${id}')">Edit details</button>`)}
@@ -4372,7 +4375,7 @@ async function removeCustomer(id){
 let F=null, step=1;
 const STEPS=['Customer','Gyms and dates','Price and payment'];
 const blankCamp=()=>({uid:'',code:'',client:'',contact:'',phone:'',email:'',address:'',gstin:'',stage:'Confirmed',gyms:[],screens:'',duration:1,unit:'months',start:today_(),end:'',
-  rate:2500,discount:'',creativeOn:false,creativeFee:'',creativeCount:1,gstOn:false,gstType:'intra',gstRate:18,terms:'full',insts:[],creativePaid:false,pct:'',leadGym:'',notes:'',gymPaid:{}});
+  rate:2500,discount:'',creativeOn:false,creativeFee:'',creativeCount:1,gstOn:false,gstIncl:false,gstType:'intra',gstRate:18,terms:'full',insts:[],creativePaid:false,pct:'',leadGym:'',notes:'',gymPaid:{}});
 function startForm(){ custMode={view:'form'}; step=1; showView('cust'); renderForm(); el('custView').scrollTop=0; }
 function editCustomer(id){ if(!id) return newCustomer(); if(F&&custMode.view==='form'&&document.body.dataset.view==='cust') return; F=clone(campById(id)); F.insts=schedule(F); startForm(); }
 // a half-filled new customer is kept on this device, so a refresh or a lock does not lose it
@@ -4444,7 +4447,7 @@ function renderForm(){
       ${seg('terms','Customer pays in',[['full','One go'],['two','2 parts'],['three','3 parts'],['custom','Own plan']])}
       <div id="fInsts"></div><button type="button" class="b" id="fAddInst" onclick="addFormInst()">${icon(ICON.plus)}Add a payment</button>
       <details ${F.creativeOn||F.gstOn?'open':''}><summary>GST and creative design fee</summary>
-        ${chk('gstOn','Add GST')}<div class="g2" data-show="gstOn">${sel('gstType','GST type',[['intra','CGST + SGST (same state)'],['inter','IGST (other state)']])}${inp('gstRate','GST rate (%)',n)}</div>
+        ${chk('gstOn','Add GST')}<div data-show="gstOn">${seg('gstIncl','The prices I enter are',[['false','Without GST (GST is added on top)'],['true','With GST (GST is already inside)']])}</div><div class="g2" data-show="gstOn">${sel('gstType','GST type',[['intra','CGST + SGST (same state)'],['inter','IGST (other state)']])}${inp('gstRate','GST rate (%)',n)}</div>
         ${chk('creativeOn','Charge a creative design fee')}<div class="g2" data-show="creativeOn">${inp('creativeFee','Creative fee (₹)',n)}${inp('creativeCount','Number of creatives',n)}</div></details>
       <details ${F.pct||F.leadGym?'open':''}><summary>Gym share and lead bonus</summary><div class="g2">${inp('pct','Share % for this customer',n+' placeholder="Each gym’s usual"')}<label class="fl"><span>Gym that brought the customer (+5%)</span><select data-f="leadGym" id="fLead"></select></label></div></details>
       <details ${F.notes?'open':''}><summary>Notes for the quotation and invoice</summary><label class="fl"><span class="sr">Notes</span><textarea data-f="notes" rows="3">${esc(F.notes)}</textarea></label></details>
@@ -4476,7 +4479,7 @@ function formInput(e){
   if(d.f){
     if(t.type==='radio'&&!t.checked) return;
     const before=F[d.f];
-    F[d.f]=t.type==='checkbox'?t.checked:t.value;
+    F[d.f]=t.type==='checkbox'?t.checked:d.f==='gstIncl'?t.value==='true':t.value;
     if(d.f==='end') F.endSet=!!t.value;
     if(['start','duration','unit'].includes(d.f)) autoEnd();
     if(d.f==='client') knownClient();
@@ -4510,14 +4513,14 @@ function formInsts(){
 }
 function formSum(){
   const m=money_(F), planned=sum(F.insts,i=>i.amount), gap=Math.round(m.billed-planned), isD=F.unit==='days';
-  el('fRate').textContent=isD?'Price per screen for these days (₹)':'Rate per screen per month (₹)';
+  el('fRate').textContent=(isD?'Price per screen for these days (₹)':'Rate per screen per month (₹)').replace(' (₹)',F.gstOn&&F.gstIncl?' (₹, GST included)':' (₹)');
   el('gymCount').textContent=F.gyms.length?`${F.gyms.length} gym${F.gyms.length===1?'':'s'} selected`:'Choose the gyms';
   el('quickDur').innerHTML=(isD?[3,7,10,15]:[1,3,6,12]).map(v=>`<button type="button" aria-pressed="${num(F.duration)===v}" onclick="setDuration(${v})">${v} ${isD?'days':v===1?'month':'months'}</button>`).join('');
   el('campForm').querySelectorAll('[data-show]').forEach(x=>x.hidden=!F[x.dataset.show]);
   const share=sum(F.gyms,g=>shareFor(F,g).total);
   const l=(a,b,c='')=>`<div class="${c}"><span>${a}</span><b>${b}</b></div>`;
   const warn=Math.abs(gap)>=1?`<p class="warn">The payment plan is ${fmt(Math.abs(gap))} ${gap>0?'short of':'more than'} the amount due${m.fee?'. The creative fee is collected separately':''}.</p>`:'';
-  el('fSum').innerHTML=`<h2>${esc(F.client||'This campaign')}</h2>${l(`${m.screens} screen${m.screens===1?'':'s'}, ${num(F.duration)} ${isD?'day':'month'}${num(F.duration)===1?'':'s'}`,fmt(m.gross))}${m.disc?l('Discount','−'+fmt(m.disc)):''}${m.fee?l('Creative fee',fmt(m.fee)):''}${m.gst?l('GST',fmt(m.gst)):''}${l('Customer pays',fmt(m.grand),'tot')}${l('Ad ends',nice(endOf(F)))}${l('Gym share',fmt(share))}${l('Left for you',fmt(m.net-share),'tot')}${warn}`;
+  el('fSum').innerHTML=`<h2>${esc(F.client||'This campaign')}</h2>${l(`${m.screens} screen${m.screens===1?'':'s'}, ${num(F.duration)} ${isD?'day':'month'}${num(F.duration)===1?'':'s'}`,fmt(m.gross))}${m.disc?l('Discount','−'+fmt(m.disc)):''}${m.fee?l('Creative fee',fmt(m.fee)):''}${m.gst?l(m.incl?'GST inside the price':'GST',fmt(m.gst)):''}${m.incl?l('Your revenue, without GST',fmt(m.net+m.fee)):''}${l('Customer pays',fmt(m.grand),'tot')}${l('Ad ends',nice(endOf(F)))}${l('Gym share',fmt(share))}${l('Left for you',fmt(m.net-share),'tot')}${warn}`;
   keepDraft();
   el('fMini').innerHTML=`<small>Customer pays</small><b>${fmt(m.grand)}</b>${warn?'<small class="bad">Check the payment plan</small>':''}`;
 }
@@ -4764,7 +4767,7 @@ render=function(){
   // price
   if(t!=='receipt'){
     const row=(label,amount,sub='',cls='')=>`<tr class="${cls}"><td>${label}${sub?`<small>${sub}</small>`:''}</td><td>${amount}</td></tr>`;
-    const calc=screens&&dur?(days?`${unit(screens,'screen')} × ${fmt(rate_)} for ${length}`:`${unit(screens,'screen')} × ${length} × ${fmt(rate_)}`):'';
+    const calc=DOC_INCL&&screens&&dur?(days?`${unit(screens,'screen')} × ${fmt(DOC_INCL.rate)} for ${length}`:`${unit(screens,'screen')} × ${length} × ${fmt(DOC_INCL.rate)}`)+' (price includes GST)':screens&&dur?(days?`${unit(screens,'screen')} × ${fmt(rate_)} for ${length}`:`${unit(screens,'screen')} × ${length} × ${fmt(rate_)}`):'';
     let rows=row('Screen advertising',fmt(gr),calc);
     if(di>0) rows+=row('Discount','−'+fmt(di));
     if(cFee>0) rows+=row(`Creative design${cCount>1?` (${cCount} creatives)`:''}`,fmt(cFee),esc(cNotes));
